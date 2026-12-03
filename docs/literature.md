@@ -1,0 +1,10 @@
+# Literature checkpoint
+
+RerankGuard studies a particular comparison between selectors for a fixed
+shortlist. Adaptive reranking, risk-aware gating, and held-out evaluation all
+have precedents.
+
+| Study | Question and method | Datasets and cost | Reported result and limitation | Overlap and distinction |
+| --- | --- | --- | --- | --- |
+| [Genc, Korukluoglu, and Allan, Adaptive Re-Ranking (2026 preprint)](https://arxiv.org/html/2606.25249v1) | Train a classifier to choose BM25, MiniLM, or BGE reranking strategies from labels that trade retrieval quality against latency. | BEIR splits and evaluation-only domain datasets. Utility includes observed latency. | The authors report lower median latency than heavy BGE across their datasets, with quality changes ranging from losses to gains. They note the difficulty of learning decisions with limited supervision. | Both use offline query outcome labels and learn a router. Our comparison fixes the starting hybrid ranking, action pair and exact pair count and varies whether the shared gain model receives a separate learned harm penalty. Planned held-out domain evaluation also has precedent here. |
+| [Albishre, Risk-Aware Selective Neural Refinement for Reliable Dense Retrieval (2026)](https://ieeexplore.ieee.org/document/11571775/) ([author text accessed](https://www.researchgate.net/publication/407326914_Risk-Aware_Selective_Neural_Refinement_for_Reliable_Dense_Retrieval)) | Use a training-free risk estimate from baseline score signals and confidence locks to refine selected queries while limiting harm. | TREC-DL plus zero-shot BEIR checks, including SciFact and NFCorpus. Compares fractions of cross-encoder cost and random selection at matched fractions. | On DL’19 at a 30% budget, the authors report harm of 4.7% versus 6.7% for random with similar nDCG@10. Small TREC splits and differences in domain sensitivity limit generalization. | This is direct prior art for budget-matched harm evaluation using cheap search signals. We train separate gain and harm heads on outcomes of the same 50-document hybrid intervention, use ±0.01 and compare with the exact same gain head at beta zero. |
