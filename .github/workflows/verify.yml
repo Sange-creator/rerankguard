@@ -1,0 +1,24 @@
+name: Verify offline demo
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install locked Python environment
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv-env"
+          "$RUNNER_TEMP/uv-env/bin/pip" install uv==0.11.13
+          echo "$RUNNER_TEMP/uv-env/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/uv-env/bin/uv" sync --python 3.11 --locked
+      - name: Test without benchmark data
+        run: |
+          uv run --offline --locked pytest -q
+          uv run --offline --locked ruff check .
+          uv run --offline --locked ruff format --check src tests
+          uv run --offline --locked python -m rerankguard.portfolio demo
+          uv run --offline --locked rerankguard smoke --run-dir runs/synthetic/verify
