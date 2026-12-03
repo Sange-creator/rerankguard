@@ -77,4 +77,3 @@ tests/              Unit tests and hand-authored fixture
 ```
 
 Model weights, benchmark inputs, and per-query runs stay in ignored directories.
-See the [contributions note](docs/CONTRIBUTIONS.md) for assistance and review status.

@@ -595,7 +595,7 @@ policies were changed after results. The optional M7 work was not run.
 
 Packaged an unpublished [technical report](../report/TECHNICAL_REPORT.md),
 [five-minute demo](DEMO.md), [reproduction guide](REPRODUCE.md),
-[source credits](SOURCES.md), and [contributions note](CONTRIBUTIONS.md).
+and [source credits](SOURCES.md).
 The report includes the negative baselines, conditions on uncertainty, and
 live timing caveats. Chose to skip optional M7 robustness and answer
 generation and recorded that choice in the roadmap.
