@@ -1,0 +1,10 @@
+seed: 42
+retrieval:
+  top_k: 100
+  bm25: {k1: 1.2, b: 0.75, epsilon: 0.25}
+  rrf: {constant: 60}
+evaluation:
+  primary: ndcg@10
+  test_locked: true
+runtime:
+  device: cpu
