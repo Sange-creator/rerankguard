@@ -7,7 +7,14 @@ name = "rerankguard"
 version = "0.1.0"
 description = "Reproducible selective reranking research"
 requires-python = ">=3.11,<3.12"
-dependencies = ["rank-bm25", "numpy", "PyYAML", "ir-measures"]
+dependencies = [
+    "rank-bm25",
+    "numpy",
+    "PyYAML",
+    "ir-measures",
+    "fastapi>=0.168.1",
+    "uvicorn>=0.57.0",
+]
 
 [project.scripts]
 rerankguard = "rerankguard.cli:main"

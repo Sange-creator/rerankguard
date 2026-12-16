@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RerankGuard Search</title>
+<style>
+  body {
+    max-width: 720px;
+    margin: 48px auto;
+    padding: 0 20px;
+    font-family: Arial, sans-serif;
+    color: #202124;
+  }
+
+  form {
+    display: flex;
+    gap: 10px;
+  }
+
+  input {
+    flex: 1;
+    padding: 10px;
+    font-size: 16px;
+  }
+
+  button {
+    padding: 10px 16px;
+    cursor: pointer;
+  }
+
+  li {
+    margin: 12px 0;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+  <h1>RerankGuard Search</h1>
+
+  <form id="search-form">
+    <label for="query">Search the toy documents</label>
+    <input id="query" name="query" required>
+    <button type="submit">Search</button>
+  </form>
+
+  <p id="status"></p>
+  <ol id="results"></ol>
+
+  <script>
+    const form = document.querySelector("#search-form");
+    const queryInput = document.querySelector("#query");
+    const status = document.querySelector("#status");
+    const results = document.querySelector("#results");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const query = queryInput.value.trim();
+      status.textContent = "Searching...";
+      results.replaceChildren();
+
+      try {
+        const response = await fetch(
+          `/search?query=${encodeURIComponent(query)}`
+        );
+
+        if (!response.ok) {
+          throw new Error(`Request failed with status ${response.status}`);
+        }
+
+        const data = await response.json();
+        status.textContent = `Results for "${data.query}"`;
+
+        for (const result of data.results) {
+          const item = document.createElement("li");
+          item.textContent =
+            `#${result.rank} · ${result.document_id} · ` +
+            `score ${result.score.toFixed(3)} · ${result.text}`;
+          results.append(item);
+        }
+      } catch (error) {
+        status.textContent = `Search failed: ${error.message}`;
+      }
+    });
+  </script>
+</body>
+</html>

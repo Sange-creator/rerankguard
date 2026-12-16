@@ -29,6 +29,64 @@ aggregates. The toy results and the measured results are labeled separately.
 After setup, the demo requires no credentials, benchmark files, model weights,
 or GPU. The initial dependency installation may need internet access.
 
+## Run the interactive search website
+
+The website is a small interactive demonstration of the retrieval pipeline. It
+searches the eight-document synthetic fixture with BM25 and BGE, combines their
+rankings with reciprocal rank fusion (RRF), then uses MiniLM to rerank the
+results. This is separate from the full benchmark described below. The toy
+fixture does not establish retrieval quality on a real document collection.
+
+Install the model dependencies and download the exact model revisions used by
+the project. These model files are kept locally in the ignored `cache/`
+directory and are not stored in Git.
+
+```sh
+uv sync --python 3.11 --locked --group m2
+
+uv run --group m2 hf download BAAI/bge-small-en-v1.5 \
+  config.json model.safetensors tokenizer.json tokenizer_config.json \
+  special_tokens_map.json vocab.txt \
+  --revision 5c38ec7c405ec4b44b94cc5a9bb96e735b38267a \
+  --local-dir cache/models/bge-small-en-v1.5/5c38ec7c405ec4b44b94cc5a9bb96e735b38267a
+
+uv run --group m2 hf download cross-encoder/ms-marco-MiniLM-L6-v2 \
+  config.json model.safetensors tokenizer.json tokenizer_config.json \
+  special_tokens_map.json vocab.txt \
+  --revision 233902d25c440f23af6f7d6e94d2946bac0bee0a \
+  --local-dir cache/models/ms-marco-MiniLM-L6-v2/233902d25c440f23af6f7d6e94d2946bac0bee0a
+```
+
+Run the API and website locally:
+
+```sh
+uv run --group m2 uvicorn rerankguard.api:app --reload
+```
+
+Open `http://127.0.0.1:8000/` in a browser. The first search loads the models
+and may take longer than later searches. The `/health` endpoint checks that
+the API responds. The `/search?query=QUASAR` endpoint returns ranked results.
+
+## Run the website in Docker
+
+Build the image from the repository root:
+
+```sh
+docker build -t rerankguard-demo .
+```
+
+Start the container and mount the downloaded models read-only:
+
+```sh
+docker run --rm -p 8000:8000 \
+  -v "$PWD/cache/models:/app/cache/models:ro" \
+  rerankguard-demo
+```
+
+Open `http://127.0.0.1:8000/` in a browser. The image contains the application
+and its Python dependencies. The model weights remain in `cache/models/` on
+the host and are made available to the container through a read-only mount.
+
 ## What the experiment compares
 
 BM25 and BGE fetch candidate documents, and reciprocal rank fusion combines
@@ -73,6 +131,7 @@ report/             Technical report
 results/heldout_m6/ Aggregate tables, plots and provenance hashes
 scripts/            Opt-in model/data acquisition and benchmark entry points
 src/rerankguard/    Retrieval, router, evaluation and command modules
+static/             Interactive search page
 tests/              Unit tests and hand-authored fixture
 ```
 
