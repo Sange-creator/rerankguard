@@ -6,7 +6,7 @@
   <title>RerankGuard Search</title>
   <style>
     body {
-      max-width: 780px;
+      max-width: 1000px;
       margin: 48px auto;
       padding: 0 20px;
       font-family: Arial, sans-serif;
@@ -42,6 +42,21 @@
       border-radius: 8px;
     }
 
+    .panel {
+      margin: 32px 0;
+      padding: 20px;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #dadce0; }
+    th { background: #f4f6f8; }
+    .muted { color: #52606d; font-size: 0.92rem; }
+    .negative { color: #a12727; }
+    .positive { color: #167347; }
+
     li {
       margin: 10px 0;
       line-height: 1.5;
@@ -50,7 +65,14 @@
 </head>
 <body>
   <h1>RerankGuard Search</h1>
-  <p>Enter at least four queries, one per line. The router reranks up to 25% of the batch.</p>
+  <p>Explore when a learned router chooses to rerank a search query.
+    This local demo searches eight synthetic documents.</p>
+  <p><a href="#evaluation">Labeled evaluation</a> ·
+    <a href="#benchmark">Held-out benchmark</a></p>
+  <section class="panel">
+  <h2>Try your own queries</h2>
+  <p>Enter at least four queries, one per line. The router reranks up to 25% of the batch.
+    Without relevance judgments, these rankings do not measure search quality.</p>
 
   <form id="batch-form">
     <label for="queries">Search queries</label>
@@ -71,6 +93,29 @@ Mars mission</textarea>
 
   <p id="status" role="status"></p>
   <section id="results"></section>
+  </section>
+
+  <section class="panel" id="evaluation">
+    <h2>Labeled evaluation · synthetic fixture</h2>
+    <p>Run the same four eligible labeled queries through hybrid search, always rerank,
+      and RerankGuard. nDCG@10 measures how well relevant documents are ordered:
+      1 is ideal. A drop greater than 0.01 is counted as harm.</p>
+    <p class="muted">Uses the policy selected above. All four queries are actually reranked
+      for this comparison; the selective column simulates using only the chosen query.
+      This tiny fixture is an educational example, not evidence of generalization.</p>
+    <button id="evaluate-button" type="button">Evaluate labeled queries</button>
+    <p id="evaluation-status" role="status"></p>
+    <div id="evaluation-results"></div>
+  </section>
+
+  <section class="panel" id="benchmark">
+    <h2>Held-out research benchmark</h2>
+    <p>Saved results from SciFact, NFCorpus, and FiQA, separate from the live toy evaluation.
+      Gain-only and harm-aware policies select the same number of queries at the 25% budget.</p>
+    <div id="benchmark-results" role="status">Loading saved results…</div>
+    <p class="muted">These results apply to the evaluated datasets and fixed retrieval system.
+      They do not guarantee better rankings on future queries.</p>
+  </section>
 
   <script>
     const form = document.querySelector("#batch-form");
@@ -128,7 +173,7 @@ Mars mission</textarea>
             const item = document.createElement("li");
             item.textContent =
               `#${hit.rank} · ${hit.document_id} · ` +
-              `score ${hit.score.toFixed(3)} · ${hit.text}`;
+              `${result.reranked ? "MiniLM logit" : "RRF score"} ${hit.score.toFixed(3)} · ${hit.text}`;
             list.append(item);
           }
           card.append(list);
@@ -138,6 +183,130 @@ Mars mission</textarea>
         status.textContent = `Search failed: ${error.message}`;
       }
     });
+
+    function table(headers, rows) {
+      const wrap = document.createElement("div");
+      wrap.className = "table-wrap";
+      const element = document.createElement("table");
+      const head = element.createTHead().insertRow();
+      for (const label of headers) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = label;
+        head.append(cell);
+      }
+      const body = element.createTBody();
+      for (const row of rows) {
+        const tr = body.insertRow();
+        for (const value of row) tr.insertCell().textContent = value;
+      }
+      wrap.append(element);
+      return wrap;
+    }
+
+    function paragraph(text, className = "") {
+      const p = document.createElement("p");
+      p.textContent = text;
+      p.className = className;
+      return p;
+    }
+
+    async function getJson(url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
+      return response.json();
+    }
+
+    const evaluateButton = document.querySelector("#evaluate-button");
+    const evaluationStatus = document.querySelector("#evaluation-status");
+    const evalResults = document.querySelector("#evaluation-results");
+    const methods = [
+      ["hybrid", "Hybrid"],
+      ["always_rerank", "Always rerank"],
+      ["rerankguard", "RerankGuard"],
+    ];
+    const number = (n) => n.toFixed(4);
+    const signed = (n) => (n > 0 ? "+" : "") + number(n);
+
+    evaluateButton.addEventListener("click", async () => {
+      evaluateButton.disabled = true;
+      evaluationStatus.textContent = "Loading models and evaluating labeled rankings…";
+      evalResults.replaceChildren();
+      try {
+        const data = await getJson("/evaluation?target_domain=" + targetDomain.value);
+        evaluationStatus.textContent =
+          `${data.queries_evaluated} labeled queries · ${data.target_domain_policy} policy. ` +
+          `Excluded (no positive relevance label): ${data.excluded_queries.join(", ")}.`;
+        evalResults.append(table(
+          ["Method", "Mean nDCG@10", "Queries reranked", "Harmed queries"],
+          methods.map(([key, name]) => {
+            const m = data.methods[key];
+            return [name, number(m.mean_ndcg), m.queries_reranked, m.harm_count];
+          })
+        ));
+        evalResults.append(paragraph("Per-query scores and the actual router decision:"));
+        evalResults.append(table(
+          ["Query", "Hybrid", "Always rerank", "RerankGuard", "Router decision"],
+          data.results.map(row => [
+            row.query, ...methods.map(([key]) => number(row.ndcg[key])),
+            row.reranked ? "Rerank" : "Skip",
+          ])
+        ));
+        for (const row of data.results) {
+          const details = document.createElement("details");
+          const heading = document.createElement("summary");
+          heading.textContent = `${row.query}: rankings and relevance labels`;
+          details.append(heading);
+          details.append(paragraph(
+            "Relevance labels: " + Object.entries(row.judgments)
+              .map(([id, grade]) => `${id} = ${grade}`).join(", ") +
+            ". Unlisted documents are unjudged."
+          ));
+          details.append(table(
+            ["Method", "Document IDs in rank order", "Change from hybrid"],
+            methods.map(([key, name]) => [
+              name, row.rankings[key].join(" → "),
+              signed(row.ndcg[key] - row.ndcg.hybrid),
+            ])
+          ));
+          evalResults.append(details);
+        }
+      } catch (error) {
+        evaluationStatus.textContent = `Evaluation failed: ${error.message}`;
+      } finally {
+        evaluateButton.disabled = false;
+      }
+    });
+
+    async function loadBenchmark() {
+      const container = document.querySelector("#benchmark-results");
+      try {
+        const data = await getJson("/benchmark");
+        const harm = data.macro_intervals.harm.map(value => value * 100);
+        const ndcg = data.macro_intervals.ndcg;
+        container.replaceChildren(
+          paragraph(`${data.queries.toLocaleString()} held-out queries · saved results, no benchmark rerun.`),
+          paragraph(`Harm-rate change: ${signed(harm[0])} percentage points ` +
+            `(95% interval ${signed(harm[1])} to ${signed(harm[2])}).`),
+          paragraph(`Mean nDCG@10 change: ${signed(ndcg[0])} ` +
+            `(95% interval ${signed(ndcg[1])} to ${signed(ndcg[2])}). ` +
+            "The quality interval includes zero."),
+          table(
+            ["Domain", "Queries", "Hybrid nDCG", "Always rerank nDCG", "Gain-only nDCG",
+              "Harm-aware nDCG", "Harm rate (gain → harm-aware)"],
+            data.domains.map(row => [
+              row.domain, row.queries, number(row.hybrid_ndcg), number(row.always_rerank_ndcg),
+              number(row.gain_only.mean_ndcg), number(row.harm_aware.mean_ndcg),
+              `${(row.gain_only.harm_rate * 100).toFixed(2)}% → ${(row.harm_aware.harm_rate * 100).toFixed(2)}%`,
+            ])
+          )
+        );
+      } catch (error) {
+        container.textContent = `Could not load saved benchmark: ${error.message}`;
+      }
+    }
+
+    loadBenchmark();
   </script>
 </body>
 </html>

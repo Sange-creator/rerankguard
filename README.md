@@ -79,6 +79,53 @@ follow the development workflow in the
 [reproduction guide](docs/REPRODUCE.md#repeat-the-full-benchmark). The full
 workflow can take hours. Official held-out test evaluation is a separate step.
 
+### Evaluate the demo
+
+The website has three sections:
+
+- **Try your own queries:** inspect the router's decisions on free-text batches.
+  Without relevance labels, router scores alone do not measure search quality.
+- **Labeled evaluation:** run the four eligible synthetic queries and compare
+  hybrid search, always-rerank, and the frozen RerankGuard policy. It reports
+  nDCG@10, harmed-query counts (a drop greater than 0.01), rerank counts, and
+  per-query document order and relevance labels. The fixture's `ocean` query
+  is excluded because it has no positive judgment. The evaluation actually
+  runs MiniLM for all four queries to measure the counterfactual; the selective
+  result uses MiniLM only for the one query selected by the policy.
+- **Held-out research benchmark:** inspect the saved, checksum-verified
+  aggregates for 1,271 queries, without running the full experiment.
+
+The labeled toy evaluation illustrates the metrics and decision process. It
+does not demonstrate that the policy generalizes to new collections. See
+[M6 results](docs/M6_RESULTS.md) for the held-out evidence and limitations.
+
+The same evaluation data is available as JSON:
+
+```sh
+curl 'http://127.0.0.1:8000/evaluation?target_domain=scifact'
+curl 'http://127.0.0.1:8000/benchmark'
+```
+
+### Search architecture
+
+```mermaid
+flowchart TD
+    A[Browser or API client] --> B[FastAPI]
+    B --> C[BM25 keyword search]
+    B --> D[BGE semantic search]
+    C --> E[RRF hybrid ranking]
+    D --> E
+    E --> F[Frozen harm-aware router]
+    F -->|Selected| G[MiniLM reranking]
+    F -->|Skipped| H[Return hybrid ranking]
+    G --> I[Return reranked ranking]
+```
+
+BM25 and BGE retrieve candidates. MiniLM is an existing pretrained model,
+while RerankGuard's learned router predicts whether spending additional
+compute on reranking is worthwhile. The bundled router weights are separate
+from the downloaded Hugging Face models.
+
 ## Run the website in Docker
 
 Build the image from the repository root:
@@ -137,13 +184,14 @@ results without repeating the benchmark.
 
 ```text
 .github/workflows/   Offline demo and test checks
+artifacts/          Frozen router policies and provenance
 configs/            Retrieval and smoke-test settings
 docs/               Protocol, run log, reproduction and interview guides
 report/             Technical report
 results/heldout_m6/ Aggregate tables, plots and provenance hashes
 scripts/            Opt-in model/data acquisition and benchmark entry points
 src/rerankguard/    Retrieval, router, evaluation and command modules
-static/             Interactive search page
+static/             Interactive search and evaluation page
 tests/              Unit tests and hand-authored fixture
 ```
 

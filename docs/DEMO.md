@@ -34,3 +34,19 @@ See [INTERVIEW.md](INTERVIEW.md) for natural-language answers and earlier
 milestones. The first part of the command displays invented data. The
 second reads saved, verified M6 aggregates. Neither makes a network request
 or regenerates benchmark outputs.
+
+
+## Interactive website
+
+Follow the [website setup](../README.md#run-the-interactive-search-website)
+or [Docker instructions](../README.md#run-the-website-in-docker). First try
+a free-text batch and examine the router scores and decisions. Then click
+**Evaluate labeled queries** to compare three methods on the four synthetic
+queries with positive relevance judgments. Expand a query to inspect the
+document IDs, labels and change in nDCG@10.
+
+The fixed toy batch may make good or bad router decisions. Its labels are
+hand-authored and its size is too small to establish generalization. The
+held-out benchmark section displays the saved official comparison at the
+same 25% budget, including paired uncertainty intervals. Mention these
+limitations when presenting the demo.
