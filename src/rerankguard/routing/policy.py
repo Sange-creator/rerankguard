@@ -1,16 +1,19 @@
-"""Train on development train labels and score feature-only inputs."""
+"""Train routers on development labels and score feature-only inputs."""
+
+from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
 from hashlib import sha256
 from math import isfinite
+from typing import TYPE_CHECKING
 
 import numpy as np
-from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
 
 from rerankguard.routing.features import NAMES
+
+if TYPE_CHECKING:
+    from sklearn.pipeline import Pipeline
 
 BETA, EPSILON, SEED = 0.10, 0.01, 42
 BUDGETS = (0.0, 0.10, 0.25, 0.50, 0.75, 1.0)
@@ -43,6 +46,8 @@ class Router:
     harm: Pipeline | float
 
     def predict(self, features: dict[str, dict[str, float]]) -> tuple[dict, dict]:
+        from sklearn.pipeline import Pipeline
+
         x = matrix(features)
         gain = self.gain.predict(x).clip(-1, 1)
         risk = (
@@ -55,6 +60,8 @@ class Router:
         )
 
     def weights(self) -> dict:
+        from sklearn.pipeline import Pipeline
+
         def details(model):
             scale = model.named_steps["scale"]
             reg = model.named_steps["model"]
@@ -76,6 +83,10 @@ class Router:
 def fit(
     features: dict, labels: dict[str, Label], *, split: str, sample_weight: dict | None = None
 ) -> Router:
+    from sklearn.linear_model import LogisticRegression, Ridge
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+
     if split != "train" or features.keys() != labels.keys():
         raise ValueError("training requires exactly the development train feature and label IDs")
     x = matrix(features)
