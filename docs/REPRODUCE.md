@@ -38,10 +38,17 @@ The export verifies the source manifest and the individual files before
 writing. The packaged plots and outputs are text-free benchmark aggregates.
 They are sufficient to check the report tables without official qrels.
 
+The compact frozen router policies are also included in
+[`artifacts/frozen-router-v1`](../artifacts/frozen-router-v1). Their manifest
+binds each policy to a SHA-256 checksum. The API verifies these checksums
+before inference. The policy files support artifact-based use; reproducing
+their training and replaying source-validation decisions still requires the
+development data and intermediate run artifacts described below.
+
 | Artifact | SHA-256 |
 | --- | --- |
 | M6 run manifest, `runs/heldout-m6/run_manifest.json` | `d93294baf7852d12242303afde3016ed4e0262bc2b8cf561804067a2ff1b1226` |
-| M5 global policies, `runs/cross-domain/frozen/manifest.json` | `327e7b8c84718b64ed811fe3ecd762cef1d470cb4e7b1d1f0ef7da22e0740f1b` |
+| M5 global policies, `artifacts/frozen-router-v1/manifest.json` | `327e7b8c84718b64ed811fe3ecd762cef1d470cb4e7b1d1f0ef7da22e0740f1b` |
 | Approved capped source plan | `7a3fca087ff3bcd89c156b14c23011e4cefe98eac34d182b27893115d1ff22cf` |
 | Locked M4 feature and model specification | `200441ce3b956d209279a7765c63d6f962ebc104670d7140a1a2b6b058e0d4d1` |
 

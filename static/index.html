@@ -4,80 +4,135 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RerankGuard Search</title>
-<style>
-  body {
-    max-width: 720px;
-    margin: 48px auto;
-    padding: 0 20px;
-    font-family: Arial, sans-serif;
-    color: #202124;
-  }
+  <style>
+    body {
+      max-width: 780px;
+      margin: 48px auto;
+      padding: 0 20px;
+      font-family: Arial, sans-serif;
+      color: #202124;
+    }
 
-  form {
-    display: flex;
-    gap: 10px;
-  }
+    label, textarea, select, button {
+      display: block;
+      margin: 10px 0;
+    }
 
-  input {
-    flex: 1;
-    padding: 10px;
-    font-size: 16px;
-  }
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 120px;
+      padding: 12px;
+      font: inherit;
+    }
 
-  button {
-    padding: 10px 16px;
-    cursor: pointer;
-  }
+    select, button {
+      padding: 10px 14px;
+      font: inherit;
+    }
 
-  li {
-    margin: 12px 0;
-    line-height: 1.5;
-  }
-</style>
+    button {
+      cursor: pointer;
+    }
+
+    .query-result {
+      margin: 22px 0;
+      padding: 14px;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+    }
+
+    li {
+      margin: 10px 0;
+      line-height: 1.5;
+    }
+  </style>
 </head>
 <body>
   <h1>RerankGuard Search</h1>
+  <p>Enter at least four queries, one per line. The router reranks up to 25% of the batch.</p>
 
-  <form id="search-form">
-    <label for="query">Search the toy documents</label>
-    <input id="query" name="query" required>
-    <button type="submit">Search</button>
+  <form id="batch-form">
+    <label for="queries">Search queries</label>
+    <textarea id="queries" required>QUASAR
+battery storage
+river sediment
+Mars mission</textarea>
+
+    <label for="target-domain">Choose the frozen evaluation fold</label>
+    <select id="target-domain">
+      <option value="scifact">SciFact policy</option>
+      <option value="nfcorpus">NFCorpus policy</option>
+      <option value="fiqa">FiQA policy</option>
+    </select>
+
+    <button type="submit">Search batch</button>
   </form>
 
-  <p id="status"></p>
-  <ol id="results"></ol>
+  <p id="status" role="status"></p>
+  <section id="results"></section>
 
   <script>
-    const form = document.querySelector("#search-form");
-    const queryInput = document.querySelector("#query");
+    const form = document.querySelector("#batch-form");
+    const queryInput = document.querySelector("#queries");
+    const targetDomain = document.querySelector("#target-domain");
     const status = document.querySelector("#status");
     const results = document.querySelector("#results");
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
 
-      const query = queryInput.value.trim();
-      status.textContent = "Searching...";
+      const queries = queryInput.value
+        .split("\n")
+        .map((query) => query.trim())
+        .filter(Boolean);
+
+      status.textContent = "Searching batch...";
       results.replaceChildren();
 
       try {
-        const response = await fetch(
-          `/search?query=${encodeURIComponent(query)}`
-        );
-
-        if (!response.ok) {
-          throw new Error(`Request failed with status ${response.status}`);
-        }
+        const response = await fetch("/batch-search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            queries,
+            target_domain: targetDomain.value,
+          }),
+        });
 
         const data = await response.json();
-        status.textContent = `Results for "${data.query}"`;
+        if (!response.ok) {
+          throw new Error(data.detail || `Request failed with status ${response.status}`);
+        }
+
+        status.textContent =
+          `${data.queries_reranked} of ${data.queries_received} queries reranked ` +
+          `(${data.budget * 100}% budget) using the ${data.target_domain_policy} policy.`;
 
         for (const result of data.results) {
-          const item = document.createElement("li");
-          item.textContent =
-            `#${result.rank} · ${result.document_id} · ` +
-            `score ${result.score.toFixed(3)} · ${result.text}`;
-          results.append(item);
+          const card = document.createElement("article");
+          card.className = "query-result";
+
+          const heading = document.createElement("h2");
+          heading.textContent = result.query;
+          card.append(heading);
+
+          const decision = document.createElement("p");
+          decision.textContent = result.reranked
+            ? `Router selected this query. Policy score ${result.router_score.toFixed(4)}.`
+            : `Router skipped reranking. Policy score ${result.router_score.toFixed(4)}.`;
+          card.append(decision);
+
+          const list = document.createElement("ol");
+          for (const hit of result.results) {
+            const item = document.createElement("li");
+            item.textContent =
+              `#${hit.rank} · ${hit.document_id} · ` +
+              `score ${hit.score.toFixed(3)} · ${hit.text}`;
+            list.append(item);
+          }
+          card.append(list);
+          results.append(card);
         }
       } catch (error) {
         status.textContent = `Search failed: ${error.message}`;

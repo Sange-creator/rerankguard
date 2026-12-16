@@ -31,11 +31,13 @@ or GPU. The initial dependency installation may need internet access.
 
 ## Run the interactive search website
 
-The website is a small interactive demonstration of the retrieval pipeline. It
+The website is a small interactive demonstration of the full decision flow. It
 searches the eight-document synthetic fixture with BM25 and BGE, combines their
-rankings with reciprocal rank fusion (RRF), then uses MiniLM to rerank the
-results. This is separate from the full benchmark described below. The toy
-fixture does not establish retrieval quality on a real document collection.
+rankings with reciprocal rank fusion (RRF), extracts the router's query
+features, and applies a frozen harm-aware policy to a batch. MiniLM reranks
+exactly `floor(0.25 * batch size)` queries selected by the router. This is
+separate from the full benchmark described below. The toy fixture does not
+establish retrieval quality on a real document collection.
 
 Install the model dependencies and download the exact model revisions used by
 the project. These model files are kept locally in the ignored `cache/`
@@ -63,9 +65,19 @@ Run the API and website locally:
 uv run --group m2 uvicorn rerankguard.api:app --reload
 ```
 
-Open `http://127.0.0.1:8000/` in a browser. The first search loads the models
-and may take longer than later searches. The `/health` endpoint checks that
-the API responds. The `/search?query=QUASAR` endpoint returns ranked results.
+Open `http://127.0.0.1:8000/` in a browser. Enter at least four queries, one
+per line, and select the target-domain policy. The first batch loads the models
+and may take longer than later batches. The `/health` endpoint checks that the
+API responds. `POST /batch-search` returns each query's router decision and
+ranked results. `GET /search?query=QUASAR` remains available as an
+always-reranked comparison endpoint.
+
+The three frozen policies are included in
+[`artifacts/frozen-router-v1`](artifacts/frozen-router-v1). The web demo checks
+their checksums before use. To reproduce the policies from development data,
+follow the development workflow in the
+[reproduction guide](docs/REPRODUCE.md#repeat-the-full-benchmark). The full
+workflow can take hours. Official held-out test evaluation is a separate step.
 
 ## Run the website in Docker
 
